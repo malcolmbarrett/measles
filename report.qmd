@@ -1,0 +1,90 @@
+---
+title: "Measles and Rubella Report"
+format: html
+params:
+  region: "EURO"
+---
+
+## Measles and Rubella in `r params$region`
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+cases_year_full <- readr::read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2025/2025-06-24/cases_year.csv')
+
+cases_year <- cases_year_full |> 
+  filter(region == params$region)
+
+print(unique(cases_year$country))
+
+plot_highest_incidence <- function(cases_year, variable) {
+  rate <- cases_year |>
+    mutate(rate = quantile({{ variable }}, .98)) |> 
+    pull()
+  
+  countries <- cases_year |> 
+    filter({{ variable }} > rate) |>
+    pull(country) |>
+    unique()
+
+  high_lines <- cases_year |>
+    mutate(high_incidence = {{ variable }} > rate) |>
+    filter(country %in% countries)
+
+  low_lines <- cases_year |>
+    mutate(high_incidence = {{ variable }} > rate) |>
+    filter(!(country %in% countries))
+
+  low_lines |>
+    ggplot(aes(x = year, y = {{ variable }}, group = country)) +
+    geom_line(color = "grey60") +
+    geom_line(data = high_lines, mapping = aes(color = country)) +
+    theme(legend.position = "none") +
+    ylab("incidence rate") +
+    theme_minimal(base_size = 14) +
+    theme(legend.position = "bottom")
+}
+```
+
+## Measles
+
+```{r}
+#| echo: false
+plot_highest_incidence(cases_year, measles_incidence_rate_per_1000000_total_population)
+```
+
+```{r}
+#| echo: false
+regional_measles_incidence <- cases_year |> 
+  group_by(year) |> 
+  summarize(cases = sum(measles_total), pop = sum(total_population)) |> 
+  mutate(incidence = (cases / pop) * 1000000) |> 
+  filter(year == 2024) |> 
+  pull(incidence) |> 
+  round(digits = 2)
+```
+
+
+The incidence of measles in 2024 in `r params$region` was `r regional_measles_incidence`.
+
+
+## Rubella
+
+```{r}
+#| echo: false
+plot_highest_incidence(cases_year, rubella_incidence_rate_per_1000000_total_population)
+```
+
+```{r}
+#| echo: false
+regional_rubella_incidence <- cases_year |> 
+  group_by(year) |> 
+  summarize(cases = sum(rubella_total), pop = sum(total_population)) |> 
+  mutate(incidence = (cases / pop) * 1000000) |> 
+  filter(year == 2024) |> 
+  pull(incidence) |> 
+  round(digits = 2)
+```
+
+The incidence of rubella in 2024 in `r params$region` was `r regional_rubella_incidence`.
